@@ -2,6 +2,7 @@
    app.css — レイアウト・UI スタイル（紙×墨×朱のブランド調）
    縦書き組版（writing-mode 等）は vertical.css の責務。ここでは書かない。
    外部フォントは読み込まない（オフライン・外部送信なし）。和文はシステム明朝/ゴシック。
+   print.html（印刷タブ）も、色とボタンをこのファイルから使う。
    ========================================================================== */
 
 *,
@@ -12,13 +13,19 @@
   padding: 0;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 :root {
-  --header-h: 52px;
+  --bar-h: 62px; /* 帯の高さ = ボタン 46px ＋ 上下 8px */
   --divider-w: 6px;
+  --pane-min: 160px; /* 仕切りを動かしても、どちらの欄もこれより狭くしない */
+  --radius: 6px;
 
   /* 紙×墨×朱のパレット */
   --paper: #f4f1ea; /* 生成りの紙 */
-  --paper-edit: #faf8f2; /* エディタ（やや明るい紙）*/
+  --paper-edit: #faf8f3; /* 帯・エディタ（やや明るい紙）*/
   --paper-card: #fbf9f4; /* モーダル等のカード紙 */
   --ink: #211f1b; /* 墨 */
   --ink-soft: #6f6857; /* 淡い墨（補助テキスト）*/
@@ -32,9 +39,10 @@
   --mincho: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", serif;
 }
 
-html,
 body {
-  height: 100%;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
   font-family: var(--gothic);
   font-size: 14px;
   color: var(--ink);
@@ -45,19 +53,39 @@ body {
     radial-gradient(120% 90% at 0% 100%, rgba(33, 31, 27, 0.035), transparent 55%);
 }
 
+:focus-visible {
+  outline: 2px solid var(--seal-deep);
+  outline-offset: 2px;
+}
+
+/* 「本文へ移動」— キーボードで選んだときだけ見える */
+.skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 60;
+  padding: 14px 18px;
+  border-radius: var(--radius);
+  background-color: var(--ink);
+  color: var(--paper);
+  transform: translateY(-200%);
+}
+.skip:focus {
+  transform: none;
+}
+
 /* --------------------------------------------------------------------------
    ヘッダ
    -------------------------------------------------------------------------- */
 .app-header {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: var(--header-h);
-  padding: 0 18px;
-  background-color: rgba(251, 249, 244, 0.85);
-  backdrop-filter: saturate(1.1) blur(2px);
-  border-bottom: 1px solid var(--line);
   flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  height: var(--bar-h);
+  padding: 0 18px;
+  background-color: var(--paper-edit);
+  border-bottom: 1px solid var(--line);
 }
 
 /* ブランド：墨の TATEmd ＋ 朱の落款マーク */
@@ -65,24 +93,17 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 9px;
+  margin-right: auto;
   font-family: var(--mincho);
   font-size: 19px;
   font-weight: 600;
   letter-spacing: 0.06em;
   color: var(--ink);
 }
-.app-title::before {
-  content: "縦";
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
+.app-title svg {
   border-radius: 4px;
   background-color: var(--seal);
   color: #fbf9f4;
-  font-size: 13px;
-  font-family: var(--mincho);
   /* 落款の押印らしい微かな沈み */
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
 }
@@ -91,125 +112,162 @@ body {
 .app-actions {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
 }
 
 /* --------------------------------------------------------------------------
-   ボタン（ゴースト基調 / トグルは墨塗り / 長尺は朱）
+   ボタン（ゴースト基調 / 選択中は墨塗り / 主役の 1 つだけ朱）
+   大きさ・太さ・角丸はどれも同じにそろえる
    -------------------------------------------------------------------------- */
-.paper-btn,
-.print-btn,
-.image-btn,
-.help-btn {
+.btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 32px;
-  padding: 0 13px;
+  min-width: 46px;
+  height: 46px;
+  padding: 0 14px;
   border: 1px solid var(--line-strong);
-  border-radius: 5px;
+  border-radius: var(--radius);
   background-color: transparent;
-  color: var(--ink);
+  color: inherit;
   font-family: var(--gothic);
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 400;
   letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-decoration: none;
   cursor: pointer;
+  touch-action: manipulation;
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease,
-    color 0.15s ease;
+    color 0.2s ease,
+    transform 0.2s ease;
 }
-
-.paper-btn:hover,
-.print-btn:hover,
-.image-btn:hover,
-.help-btn:hover {
-  background-color: rgba(33, 31, 27, 0.06);
-  border-color: var(--ink);
-}
-.paper-btn:active,
-.print-btn:active,
-.image-btn:active,
-.help-btn:active {
+.btn:active {
   background-color: rgba(33, 31, 27, 0.12);
+  transform: scale(0.96);
+  transition-duration: 0.05s;
+}
+.btn.is-primary {
+  border-color: var(--seal-deep);
+  background-color: var(--seal);
+  color: #fbf9f4;
+}
+.btn.is-primary:active {
+  background-color: #7e2e20;
+}
+/* 指で押したあとに色が残らないよう、かざせる機器だけ */
+@media (hover: hover) {
+  .btn:hover:not(:active, [aria-pressed="true"]) {
+    border-color: var(--ink);
+    background-color: rgba(33, 31, 27, 0.06);
+  }
+  .btn.is-primary:hover:not(:active) {
+    background-color: var(--seal-deep);
+  }
 }
 
-/* 用紙サイズ：選択中は墨塗り */
-.paper-btn[aria-pressed="true"],
-.paper-btn.is-active {
-  background-color: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
-}
-
-/* 印刷の左に細い区切り */
-.print-btn {
-  margin-left: 6px;
-}
-
-/* ヘルプは円形アイコンボタン */
 .help-btn {
-  width: 32px;
   padding: 0;
-  border-radius: 50%;
-  font-weight: 700;
   color: var(--ink-soft);
 }
 
-/* 長尺（絵巻）＝看板機能。朱で主役に */
-.scroll-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 32px;
-  padding: 0 16px;
-  border: 1px solid var(--seal-deep);
-  border-radius: 5px;
-  background-color: var(--seal);
-  color: #fbf9f4;
-  font-family: var(--gothic);
-  font-size: 13px;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  transition: background-color 0.15s ease;
+/* --------------------------------------------------------------------------
+   2 択（紙の大きさ・スマホの書く／縦書き）
+   墨の頁が、綴じ目を軸にめくれて、選んだ側へ倒れる
+   -------------------------------------------------------------------------- */
+.seg {
+  position: relative;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  perspective: 320px;
 }
-.scroll-btn:hover {
-  background-color: var(--seal-deep);
+.seg::before {
+  content: "";
+  position: absolute;
+  inset: 0 50% 0 0;
+  border-radius: var(--radius);
+  background-color: var(--ink);
+  transform-origin: 100% 50%;
+  transition: transform 0.32s cubic-bezier(0.45, 0.05, 0.25, 1);
 }
-.scroll-btn:active {
-  background-color: #7e2e20;
+[data-paper="b6"] .paper-seg::before,
+[data-view="read"] .view-seg::before {
+  transform: rotateY(180deg);
+}
+.seg .btn,
+.seg .btn:hover {
+  position: relative; /* めくれる頁より手前 */
+  border-color: transparent;
+  transition:
+    color 0.15s ease,
+    transform 0.2s ease;
+}
+/* 字は頁が届いてから紙色に、頁が倒れきったらボタン自身も墨にする（頁が描かれない環境でも、選んだ側が分かる）*/
+.seg .btn[aria-pressed="true"] {
+  background-color: var(--ink);
+  color: var(--paper);
+  transition:
+    color 0.15s ease 0.12s,
+    background-color 0s 0.3s,
+    transform 0.2s ease;
+}
+
+/* 幅の狭い画面だけのもの */
+.view-seg,
+.narrow-only {
+  display: none;
 }
 
 /* --------------------------------------------------------------------------
    メインエリア — CSS Grid 2カラム
    -------------------------------------------------------------------------- */
 .app-main {
+  flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: var(--editor-w, 1fr) var(--divider-w) 1fr;
-  height: calc(100dvh - var(--header-h));
+  /* 仕切りの位置は px で保存しているので、窓が狭くなっても縦書きが画面の外へ出ないように挟む */
+  grid-template-columns:
+    clamp(
+      var(--pane-min),
+      var(--editor-w, calc(50% - var(--divider-w) / 2)),
+      calc(100% - var(--pane-min) - var(--divider-w))
+    )
+    var(--divider-w) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   overflow: hidden;
+}
+.app-main:focus {
+  outline: none; /* 「本文へ移動」の行き先。操作する所ではないので枠は出さない */
 }
 
 /* ペイン境界 */
 .pane-divider {
-  width: var(--divider-w);
-  height: 100%;
-  cursor: col-resize;
-  background-color: var(--line);
   position: relative;
-  transition: background-color 0.12s ease;
+  background-color: var(--line);
+  cursor: col-resize;
   touch-action: none;
+  transition: background-color 0.15s ease;
 }
 .pane-divider:hover,
 .pane-divider:focus-visible,
 .pane-divider.is-dragging {
   background-color: var(--ink);
-  outline: none;
 }
+/* つかめる広さ（見た目より広く）*/
 .pane-divider::before {
   content: "";
   position: absolute;
   inset: 0 -4px;
+}
+@media (pointer: coarse) {
+  .pane-divider::before {
+    inset: 0 -19px;
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -222,12 +280,15 @@ body {
   border: none;
   background-color: var(--paper-edit);
   font-family: "SFMono-Regular", "Menlo", "Consolas", var(--gothic), monospace;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.8;
   color: var(--ink);
   resize: none;
-  outline: none;
   caret-color: var(--seal);
+}
+.editor:focus-visible {
+  outline-color: #8f8775; /* 書いているあいだ出たままなので、朱より静かに */
+  outline-offset: -2px;
 }
 .editor::placeholder {
   color: var(--ink-soft);
@@ -235,154 +296,160 @@ body {
 
 /* --------------------------------------------------------------------------
    プレビューペイン（右ペイン）
+   横に流れるのは .tategaki 自身。幅を枠に合わせると、縦書きの枠として右（文の頭）から始まる
+   注意: 「.tategaki」で始まる規則は長尺のタブにも持ち込まれ（pdfExport.ts）、PDF の寸法を狂わせる
    -------------------------------------------------------------------------- */
 .preview-pane {
-  width: 100%;
-  height: 100%;
-  padding: 28px 30px;
+  --pad-x: 30px;
+  container-type: inline-size;
+  min-width: 0;
   background-color: var(--paper);
   color: var(--ink);
-  overflow: auto;
+  overflow: hidden;
 }
-
-.tategaki {
-  min-height: 100%;
+.preview-pane > .tategaki {
+  width: 100%;
+  padding: 28px var(--pad-x);
+  overscroll-behavior-x: none; /* 端まで流したときに、前のページへ戻ってしまわないように */
+}
+/* 横長の画像も、流さずに全体が見えるように */
+.preview-pane > .tategaki img {
+  max-width: calc(100cqw - 2 * var(--pad-x));
+}
+.preview-pane > .tategaki:focus-visible {
+  outline-offset: -2px;
+}
+.preview-pane > .tategaki[data-empty]::before {
+  content: "まだ何も書かれていません。\A書く欄に書くと、ここが縦書きになります。";
+  white-space: pre-line;
+  color: var(--ink-soft);
+}
+/* すぐ読み込めたときは見せない */
+.loading {
+  animation: tatemd-fade 0.3s ease 0.5s backwards;
 }
 
 /* --------------------------------------------------------------------------
-   ヘルプ（モーダル）
+   使い方（モーダル）
    -------------------------------------------------------------------------- */
-.help-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
+.help {
+  width: min(560px, 100% - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background-color: var(--paper-card);
+  color: var(--ink);
+  box-shadow: 0 24px 64px rgba(33, 31, 27, 0.28);
+}
+.help[open] {
+  animation: tatemd-rise 0.22s ease;
+}
+.help::backdrop {
   background-color: rgba(33, 31, 27, 0.42);
   backdrop-filter: blur(2px);
-}
-.help-overlay.is-open {
-  display: flex;
   animation: tatemd-fade 0.18s ease;
 }
 .help-card {
-  width: min(560px, 100%);
-  max-height: 86vh;
-  overflow: auto;
-  background-color: var(--paper-card);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: 0 24px 64px rgba(33, 31, 27, 0.28);
-  padding: 28px 30px 30px;
-  animation: tatemd-rise 0.22s ease;
+  padding: 24px 28px 28px;
 }
-.help-card h2 {
+.help h2 {
+  padding: 8px 0;
+  border-bottom: 2px solid var(--seal);
   font-family: var(--mincho);
   font-size: 22px;
   font-weight: 600;
   letter-spacing: 0.04em;
-  color: var(--ink);
-  border-bottom: 2px solid var(--seal);
-  padding-bottom: 8px;
-  margin-bottom: 6px;
 }
-.help-card dl {
-  margin-top: 14px;
+.help dl {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 10px 16px;
-  align-items: baseline;
-}
-.help-card dt {
-  font-weight: 700;
-  color: var(--seal-deep);
-  font-size: 13px;
-  white-space: nowrap;
-}
-.help-card dd {
-  color: var(--ink);
-  font-size: 13px;
+  gap: 12px 18px;
+  margin-top: 18px;
+  font-size: 15px;
   line-height: 1.7;
 }
-.help-card .help-note {
+.help dt {
+  font-weight: 600;
+  color: var(--seal-deep);
+  white-space: nowrap;
+}
+.help-note {
   margin-top: 18px;
   padding-top: 14px;
   border-top: 1px solid var(--line);
   color: var(--ink-soft);
-  font-size: 12px;
   line-height: 1.7;
 }
-.help-card kbd {
-  font-family: "SFMono-Regular", Menlo, monospace;
-  font-size: 11px;
-  background: rgba(33, 31, 27, 0.06);
+.help kbd {
+  padding: 1px 5px;
   border: 1px solid var(--line);
   border-radius: 4px;
-  padding: 1px 5px;
+  background: rgba(33, 31, 27, 0.06);
+  font-family: "SFMono-Regular", Menlo, monospace;
+  font-size: 13px;
+  white-space: nowrap;
 }
 .help-close {
   float: right;
-  margin: -6px -8px 0 0;
-  width: 30px;
-  height: 30px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
+  margin-right: -10px;
+  padding: 0;
+  border-color: transparent;
   color: var(--ink-soft);
-  font-size: 18px;
-  cursor: pointer;
-}
-.help-close:hover {
-  background: rgba(33, 31, 27, 0.08);
-  color: var(--ink);
 }
 
 /* --------------------------------------------------------------------------
-   初回ヒント帯（吹き出し・初回訪問時のみ JS が表示）
+   知らせの帯（初回の案内・保存や画像の失敗）
    -------------------------------------------------------------------------- */
-.hint-band {
+.bands {
   position: fixed;
-  left: 50%;
-  bottom: 22px;
-  transform: translateX(-50%);
+  inset: auto 16px 22px;
   z-index: 40;
-  display: none;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.band {
+  display: flex;
   align-items: center;
-  gap: 14px;
-  max-width: calc(100vw - 32px);
-  padding: 11px 14px 11px 18px;
+  gap: 16px;
+  max-width: 680px;
+  padding: 10px 10px 10px 18px;
+  border-radius: 10px;
   background-color: var(--ink);
   color: var(--paper);
-  border-radius: 10px;
   box-shadow: 0 14px 40px rgba(33, 31, 27, 0.34);
-  font-size: 13px;
-  letter-spacing: 0.01em;
-}
-.hint-band.is-open {
-  display: flex;
+  line-height: 1.7;
+  pointer-events: auto;
   animation: tatemd-rise 0.26s ease;
 }
-.hint-band .hint-text {
-  line-height: 1.6;
+.band p {
+  overflow-wrap: anywhere; /* 長いファイル名が入っても、ボタンを押し出さない */
 }
-.hint-band .hint-text b {
+.band p > span {
+  display: inline-block; /* 語の途中でなく、文の切れ目で折る */
+}
+.band b {
   color: #f3c9b0;
-  font-weight: 700;
+  font-weight: 600;
 }
-.hint-band .hint-close {
+.band .btn {
   flex-shrink: 0;
-  border: 1px solid rgba(244, 241, 234, 0.4);
-  background: transparent;
-  color: var(--paper);
-  border-radius: 6px;
-  padding: 4px 10px;
-  font-size: 12px;
-  cursor: pointer;
+  border-color: rgba(244, 241, 234, 0.5);
 }
-.hint-band .hint-close:hover {
-  background: rgba(244, 241, 234, 0.14);
+.clash {
+  flex-wrap: wrap;
+}
+.clash p {
+  flex: 1 1 18em;
+}
+@media (hover: hover) {
+  .band .btn:hover:not(:active) {
+    border-color: var(--paper);
+    background-color: rgba(244, 241, 234, 0.14);
+  }
 }
 
 @keyframes tatemd-fade {
@@ -396,52 +463,114 @@ body {
     transform: translateY(8px);
   }
 }
-/* ヒント帯は translateX 済みなので rise を上書き */
-.hint-band.is-open {
-  animation-name: tatemd-rise-band;
-}
-@keyframes tatemd-rise-band {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 10px);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-}
 
 /* --------------------------------------------------------------------------
-   狭幅（縦積み）
+   狭幅 — 書く欄と縦書きを 1 画面ずつ見せ、操作の帯は指の届く下へ
+   screen に限る: A5・B6 の紙は 640px より狭く、印刷にまで効いてしまうため
    -------------------------------------------------------------------------- */
-@media (max-width: 640px) {
-  .app-main {
-    grid-template-columns: 1fr;
-    grid-template-rows: 50vh 1fr;
-    height: auto;
-    min-height: calc(100dvh - var(--header-h));
-    overflow: visible;
+@media screen and (max-width: 640px) {
+  body {
+    padding-bottom: var(--bar-h);
   }
-  .pane-divider {
-    display: none;
-  }
-  .editor {
-    height: 100%;
-    border-bottom: 1px solid var(--line);
-  }
-  .preview-pane {
-    height: 100%;
-    overflow: auto;
+  .app-header {
+    padding: 0 12px;
   }
   .app-title {
     font-size: 17px;
   }
+  .view-seg {
+    display: inline-grid;
+  }
+  .narrow-only {
+    display: inline;
+  }
+  .app-actions {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    height: var(--bar-h);
+    padding: 0 12px;
+    border-top: 1px solid var(--line);
+    background-color: var(--paper-edit);
+  }
+  .app-actions > * {
+    flex: 1 1 auto;
+  }
+
+  .app-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pane-divider,
+  .wide-only {
+    display: none;
+  }
+  .editor,
+  .preview-pane {
+    grid-area: 1 / 1;
+  }
+  /* 位置（流した所・キャレット）を残したいので、消すのは display でなく visibility */
+  [data-view="read"] .editor,
+  [data-view="write"] .preview-pane {
+    visibility: hidden;
+  }
+  [data-view="read"] .preview-pane,
+  [data-view="write"] .editor {
+    animation: tatemd-fade 0.2s ease;
+  }
+  .preview-pane {
+    --pad-x: 20px;
+  }
+  .preview-pane > .tategaki {
+    padding: 22px var(--pad-x);
+  }
+  .preview-pane > .tategaki[data-empty]::before {
+    content: "まだ何も書かれていません。\A「書く」で書くと、ここが縦書きになります。";
+  }
+
+  .help-card {
+    padding: 18px 20px 22px;
+  }
+  .help dl {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .help dd {
+    margin-bottom: 10px;
+  }
+
+  /* 文にかぶせず、縦書きと操作の帯のあいだに置く */
+  .bands {
+    position: static;
+    gap: 0;
+  }
+  .band {
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    max-width: none;
+    padding-left: 12px;
+    border-radius: 0;
+    box-shadow: none;
+    font-size: 15px;
+  }
+  .clash .btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* 指で書く機器: 16px より小さいと、欄に触れたときに画面が拡大される */
+@media screen and (max-width: 640px), (pointer: coarse) {
+  .editor {
+    font-size: 16px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .help-overlay.is-open,
-  .help-card,
-  .hint-band.is-open {
-    animation: none;
+  *,
+  *::before,
+  *::after,
+  *::backdrop {
+    animation: none !important;
+    transition: none !important;
   }
 }

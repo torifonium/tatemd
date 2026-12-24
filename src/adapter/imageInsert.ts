@@ -157,17 +157,23 @@ export interface ImageInput {
 }
 
 /**
- * textarea にドラッグ&ドロップ / ペーストでの画像挿入を結線する。
- * 戻り値の insertFiles はヘッダの「画像」ボタン（ファイル選択）からも使える。
+ * ドラッグ&ドロップ / ペーストでの画像挿入を結線する。
+ * 戻り値の insertFiles は「画像」ボタン（ファイル選択）からも使える。
+ * @param notify 進み具合と失敗を画面に伝える（空文字で消す）
  */
 export function initImageInput(
   textarea: HTMLTextAreaElement,
+  notify: (message: string) => void = () => {},
   opts?: DownscaleOptions,
 ): ImageInput {
   const insertFiles = async (files: Iterable<File> | null | undefined): Promise<void> => {
-    const images = Array.from(files ?? []).filter((f) => f.type.startsWith('image/'));
-    for (const file of images) {
+    const all = Array.from(files ?? []);
+    if (all.length === 0) return;
+    const failed: string[] = [];
+    const slow = setTimeout(() => notify('画像を入れています…'), 400);
+    for (const file of all) {
       try {
+        if (!file.type.startsWith('image/')) throw new Error('画像ではないファイルです');
         const { alt, url } = await fileToImage(file, opts);
         const { value, cursor } = insertImageReference(
           textarea.value,
@@ -182,24 +188,30 @@ export function initImageInput(
         // 既存のデバウンス描画/保存（input リスナ）を再利用
         textarea.dispatchEvent(new Event('input', { bubbles: true }));
       } catch (err) {
-        // 1 枚失敗しても他は続行（握りつぶさずログ）
+        // 1 枚失敗しても他は続行し、入らなかったものは最後にまとめて伝える
         console.error('TATEmd: 画像の挿入に失敗しました', err);
+        failed.push(file.name);
       }
     }
+    clearTimeout(slow);
+    notify(
+      failed.length === 0
+        ? ''
+        : `「${failed.join('」「')}」は画像として読めませんでした。PNG・JPEG・WebP などの画像を選んでください。`,
+    );
   };
 
+  // 書く欄の外に落としても入るよう、画面全体で受ける（受けないと、ブラウザが落としたファイルを開いてページが移る）
+  const hasFiles = (e: DragEvent): boolean => e.dataTransfer?.types.includes('Files') ?? false;
+
   const onDrop = (e: DragEvent): void => {
-    const files = e.dataTransfer?.files;
-    if (!files || !Array.from(files).some((f) => f.type.startsWith('image/'))) return;
+    if (!hasFiles(e)) return;
     e.preventDefault();
-    void insertFiles(files);
+    void insertFiles(e.dataTransfer?.files);
   };
 
   const onDragOver = (e: DragEvent): void => {
-    // 画像ファイルのドラッグ時のみドロップを受け付ける
-    if (Array.from(e.dataTransfer?.items ?? []).some((i) => i.kind === 'file')) {
-      e.preventDefault();
-    }
+    if (hasFiles(e)) e.preventDefault();
   };
 
   const onPaste = (e: ClipboardEvent): void => {
@@ -214,15 +226,15 @@ export function initImageInput(
     void insertFiles(files);
   };
 
-  textarea.addEventListener('drop', onDrop);
-  textarea.addEventListener('dragover', onDragOver);
+  window.addEventListener('drop', onDrop);
+  window.addEventListener('dragover', onDragOver);
   textarea.addEventListener('paste', onPaste);
 
   return {
     insertFiles,
     dispose: () => {
-      textarea.removeEventListener('drop', onDrop);
-      textarea.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('drop', onDrop);
+      window.removeEventListener('dragover', onDragOver);
       textarea.removeEventListener('paste', onPaste);
     },
   };

@@ -40,11 +40,16 @@ describe('loadManuscript', () => {
 });
 
 describe('saveManuscript', () => {
-  it('setItem が throw しても saveManuscript が throw しない', () => {
+  it('残せたら true を返す', () => {
+    expect(saveManuscript('原稿テキスト')).toBe(true);
+  });
+
+  it('setItem が throw しても saveManuscript が throw せず、false を返す', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('容量超過');
     });
     expect(() => saveManuscript('原稿テキスト')).not.toThrow();
+    expect(saveManuscript('原稿テキスト')).toBe(false);
   });
 });
 

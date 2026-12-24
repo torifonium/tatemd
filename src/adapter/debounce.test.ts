@@ -83,4 +83,21 @@ describe('debounce', () => {
     vi.advanceTimersByTime(200);
     expect(fn).not.toHaveBeenCalled();
   });
+
+  it('flush() で未発火の呼び出しを待たずに1回だけ実行する', () => {
+    vi.useFakeTimers();
+    const fn = vi.fn();
+    const debouncedFn = debounce(fn, 100);
+
+    debouncedFn.flush(); // 待っているものが無ければ何もしない
+    expect(fn).not.toHaveBeenCalled();
+
+    debouncedFn('last');
+    debouncedFn.flush();
+    expect(fn).toHaveBeenCalledWith('last');
+
+    // 実行済みなので、時間が来ても二度は発火しない
+    vi.advanceTimersByTime(200);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
 });

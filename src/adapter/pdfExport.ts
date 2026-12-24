@@ -43,10 +43,11 @@ function collectTategakiCss(): string {
  * 絵巻（長尺一枚）を新しいタブに開く。
  * 新タブのページは画面では横スクロールで読め、「PDFで保存」ボタン（印刷時は非表示）
  * または ⌘P で内容ぴったりの横長 1 枚 PDF として保存できる（テキスト選択可）。
+ * @returns タブを開けたか
  */
-export function exportEmaki(): void {
+export function exportEmaki(): boolean {
   const tategaki = document.querySelector<HTMLElement>('.preview-pane > .tategaki');
-  if (!tategaki) return;
+  if (!tategaki) return false;
 
   const doc = buildEmakiDocument({
     bodyHtml: tategaki.innerHTML,
@@ -55,9 +56,10 @@ export function exportEmaki(): void {
 
   // 新タブを開く（長尺ボタンのクリック起点なのでポップアップブロック対象外）。
   const win = window.open('', '_blank');
-  if (!win) return; // ブロックされた等
+  if (!win) return false; // ブロックされた等
 
   win.document.open();
   win.document.write(doc);
   win.document.close();
+  return true;
 }

@@ -103,11 +103,10 @@
    区切り線（hr）
    -------------------------------------------------------------------------- */
 .tategaki hr {
-  /* 縦書きでは hr は水平線ではなく縦線になる */
+  /* 行と行のあいだに引く縦の線。縦書きでは block 方向（横）に行が並ぶので、線もその向きの辺に引く */
   border: none;
-  border-inline-start: 1px solid #aaa;
-  /* 高さで線の長さを指定 */
-  block-size: 5em;
+  border-block-start: 1px solid #aaa;
+  margin-block: 2em;
   margin-inline: 1.5em;
 }
 

@@ -27,10 +27,11 @@ export interface EmakiDocumentOptions {
 /**
  * 新タブ／外部ブラウザで描画後に実寸幅を測り @page を確定する自己完結スクリプト。
  * 印刷の行長(LINE)で一旦測り、画面表示用の高さに戻してから @page を流し込む。
+ * 測り終えたら文の頭（右端）を見せる（ページは左端から始まるので、そのままだと終わりが見える）。
  */
 function measureScript(line: number): string {
   return `(function(){
-  var LINE = ${line}, MM = 25.4/96;
+  var LINE = ${line}, MM = 25.4/96, root = document.documentElement;
   function measure(){
     var t = document.querySelector('.tategaki');
     if(!t) return;
@@ -43,7 +44,16 @@ function measureScript(line: number): string {
     st.id = 'tatemd-page';
     st.textContent = '@page{size:'+(W*MM).toFixed(1)+'mm '+(LINE*MM).toFixed(1)+'mm;margin:0}';
     document.head.appendChild(st);
+    scrollTo(root.scrollWidth, 0);
   }
+  // 縦のホイールでも読み進められるように、横の動きに読みかえる
+  addEventListener('wheel', function(e){
+    if (e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    if (root.scrollHeight > root.clientHeight + 1) return;
+    e.preventDefault();
+    scrollBy(-e.deltaY, 0);
+  }, { passive: false });
+  addEventListener('load', measure); // 後から大きさの決まる画像の分も入れて測り直す
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(function(){ requestAnimationFrame(measure); });
   } else {
@@ -54,7 +64,7 @@ function measureScript(line: number): string {
 
 /**
  * 絵巻 PDF 用の完全な HTML 文字列を返す。
- * - 画面では height:88vh で表示し横スクロールで読める。
+ * - 画面では上に操作の帯を置き、残りの高さいっぱいに表示して横スクロールで読める。
  * - @media print で html/body/.tategaki の高さを行長に固定（横長 1 枚化の核心）。
  * - 「PDFで保存」ボタン（印刷時は非表示）＋ 描画後に @page を決める計測スクリプト付き。
  */
@@ -66,29 +76,38 @@ export function buildEmakiDocument(options: EmakiDocumentOptions): string {
 <html lang="ja">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0" />
 <title>TATEmd 絵巻</title>
 <style>
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: #fff; }
 ${css}
-/* 画面: 高めに表示して横スクロールで読む（組版 CSS の height/overflow を上書き）*/
-.tategaki { height: 88vh; width: max-content; overflow: visible; }
-/* 操作バー（印刷時は非表示）*/
+/* 画面: 操作の帯を空けて高めに表示し、横スクロールで読む（組版 CSS の height/overflow を上書き）*/
+html { overscroll-behavior-x: none; }
+body { width: max-content; min-width: 100%; padding: 62px 24px 0; }
+.tategaki { height: calc(100vh - 86px); width: max-content; margin-left: auto; overflow: visible; }
+/* 操作の帯（印刷時は非表示）*/
 .tatemd-toolbar {
-  position: fixed; top: 16px; left: 16px; z-index: 9999;
-  display: flex; gap: 8px; align-items: center;
-  font-family: system-ui, -apple-system, "Hiragino Kaku Gothic ProN", sans-serif;
+  position: fixed; inset: 0 0 auto; z-index: 9999;
+  display: flex; gap: 14px; align-items: center;
+  height: 62px; padding: 0 12px;
+  background: #faf8f3; border-bottom: 1px solid rgba(33,31,27,.14); color: #6f6857;
+  font: 13px/1.5 "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
 }
 .tatemd-toolbar button {
-  padding: 8px 18px; border: none; border-radius: 8px;
-  background: #16a34a; color: #fff; font-size: 14px; cursor: pointer;
+  flex: none; height: 46px; padding: 0 18px;
+  border: 1px solid #a8281f; border-radius: 6px;
+  background: #c8342a; color: #fbf9f4; font: inherit; font-size: 14px; cursor: pointer;
+  transition: background-color .15s ease, transform .2s ease;
 }
-.tatemd-toolbar span { color: #666; font-size: 12px; }
+.tatemd-toolbar button:hover { background: #a8281f; }
+.tatemd-toolbar button:active { transform: scale(.96); }
+.tatemd-toolbar button:focus-visible { outline: 2px solid #a8281f; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .tatemd-toolbar button { transition: none; } }
 /* 印刷: 行長を固定し overflow:hidden にすると縦書きの列が崩れず横長 1 枚になる */
 @media print {
-  html, body { height: ${line}px; overflow: hidden; }
-  .tategaki { height: ${line}px; }
+  html, body { height: ${line}px; overflow: hidden; width: auto; padding: 0; }
+  .tategaki { height: ${line}px; margin-left: 0; }
   .tatemd-toolbar { display: none !important; }
 }
 </style>
@@ -96,9 +115,9 @@ ${css}
 <body>
 <div class="tatemd-toolbar">
   <button type="button" onclick="window.print()">PDFで保存</button>
-  <span>または ⌘P / Ctrl+P → 「PDFに保存」（横長1枚）</span>
+  <span>印刷の画面で「PDF に保存」を選ぶと、横に長い 1 枚になります。</span>
 </div>
-<div class="tategaki">${bodyHtml}</div>
+<main class="tategaki">${bodyHtml}</main>
 <script>${measureScript(line)}</script>
 </body>
 </html>`;

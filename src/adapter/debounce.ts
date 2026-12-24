@@ -4,10 +4,11 @@
  * 引数は最後の呼び出し時のものが渡される。
  */
 
-// キャンセル機能付きデバウンス関数の型
+// キャンセル・即時実行つきデバウンス関数の型
 export type DebouncedFn<A extends unknown[]> = {
   (...args: A): void;
   cancel(): void;
+  flush(): void;
 };
 
 export function debounce<A extends unknown[]>(
@@ -16,16 +17,15 @@ export function debounce<A extends unknown[]>(
 ): DebouncedFn<A> {
   // ReturnType<typeof setTimeout> を使い、Node/ブラウザ双方の型に依存しない
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending: (() => void) | undefined;
 
   const debounced = (...args: A): void => {
     // 前のタイマーをリセットして最後の呼び出し基準でカウントし直す
     if (timer !== undefined) {
       clearTimeout(timer);
     }
-    timer = setTimeout(() => {
-      timer = undefined;
-      fn(...args);
-    }, ms);
+    pending = () => fn(...args);
+    timer = setTimeout(debounced.flush, ms);
   };
 
   // 未発火のタイマーを明示的にキャンセルするメソッド
@@ -34,6 +34,14 @@ export function debounce<A extends unknown[]>(
       clearTimeout(timer);
       timer = undefined;
     }
+    pending = undefined;
+  };
+
+  // 未発火の呼び出しがあれば、待たずに今すぐ実行するメソッド
+  debounced.flush = (): void => {
+    const run = pending;
+    debounced.cancel();
+    run?.();
   };
 
   return debounced;

@@ -2,29 +2,33 @@
 <html lang="ja">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- interactive-widget: スマホで文字盤が出たら画面を縮め、書いている行と下のボタンを隠さない -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content"
+    />
     <title>TATEmd — 縦書き Markdown プレビュー</title>
 
     <!-- SEO / SNS メタ -->
-    <!-- ⚠️ 独自ドメイン移行時（例: https://tatemd.riumu.net/）は下記の絶対URL（og:url / og:image / twitter:image）を要更新 -->
+    <!-- 注意: 独自ドメイン移行時（例: https://tatemd.riumu.net/）は下記の絶対URL（og:url / og:image / twitter:image）を要更新 -->
     <meta
       name="description"
-      content="Markdown を書くと和文組版の縦書きで即プレビュー。印刷向けのページ分割PDFと絵巻物スタイルの長尺PDFに対応。インストール不要・完全クライアントサイドで原稿は外部送信されません。"
+      content="Markdown で書いた文が、その場で縦書きになります。A5・B6 のページに分けた PDF にも、巻物のように横に長い 1 枚の PDF にもできます。原稿はどこにも送りません。"
     />
-    <meta name="theme-color" content="#1a1a1a" />
+    <meta name="theme-color" content="#faf8f3" />
 
     <!-- Open Graph -->
     <meta property="og:title" content="TATEmd — 縦書き Markdown プレビュー" />
     <meta
       property="og:description"
-      content="Markdown を書くと和文組版の縦書きで即プレビュー。印刷向けページ分割PDF・絵巻物スタイルの長尺PDFに対応。インストール不要・完全クライアントサイド。"
+      content="Markdown で書いた文が、その場で縦書きになります。A5・B6 のページに分けた PDF にも、巻物のように横に長い 1 枚の PDF にも。"
     />
     <meta property="og:type" content="website" />
     <!-- 絶対URL（GitHub Pages の base は /tatemd/）。独自ドメイン移行時に要更新。 -->
     <meta property="og:url" content="https://torifonium.github.io/tatemd/" />
-    <!-- SNSスクレイパは相対パスを解決できないため絶対URLで指定。独自ドメイン移行時に要更新。 -->
-    <meta property="og:image" content="https://torifonium.github.io/tatemd/og-image.png" />
-    <meta property="og:image:type" content="image/png" />
+    <!-- SNSスクレイパは相対パスを解決できないため絶対URLで指定（実体は public/og.jpg）。独自ドメイン移行時に要更新。 -->
+    <meta property="og:image" content="https://torifonium.github.io/tatemd/og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="TATEmd 縦書き Markdown プレビュー" />
@@ -36,9 +40,9 @@
     <meta name="twitter:title" content="TATEmd — 縦書き Markdown プレビュー" />
     <meta
       name="twitter:description"
-      content="Markdown を書くと和文組版の縦書きで即プレビュー。印刷向けページ分割PDF・絵巻物スタイルの長尺PDFに対応。インストール不要・完全クライアントサイド。"
+      content="Markdown で書いた文が、その場で縦書きになります。A5・B6 のページに分けた PDF にも、巻物のように横に長い 1 枚の PDF にも。"
     />
-    <meta name="twitter:image" content="https://torifonium.github.io/tatemd/og-image.png" />
+    <meta name="twitter:image" content="https://torifonium.github.io/tatemd/og.jpg" />
 
     <!-- favicon（base 相対。Vite が public/ をそのまま配信） -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
@@ -46,69 +50,131 @@
     <link rel="stylesheet" href="/src/styles/app.css" />
     <link rel="stylesheet" href="/src/styles/vertical.css" />
     <link rel="stylesheet" href="/src/styles/print.css" />
+
+    <script>
+      // 本体を読み込めなかったとき（通信が切れた・古いページが残っていた）に、黙ったままにしない
+      addEventListener(
+        'error',
+        (e) => {
+          if (e.target instanceof HTMLScriptElement) {
+            document.querySelector('.tategaki').textContent =
+              '読み込めませんでした。通信を確かめて、ページを開き直してください。';
+          }
+        },
+        true,
+      );
+    </script>
   </head>
   <!-- DOM 構造は design.md「印刷」節で確定したものに準拠（印刷抽出対象 = .tategaki） -->
-  <body data-paper="a5">
+  <!-- data-view: 幅の狭い画面で見せる側（write=書く欄 / read=縦書き）。広い画面では両方見える -->
+  <body data-paper="a5" data-view="read">
+    <a class="skip" href="#main">本文へ移動</a>
+
     <header class="app-header">
-      <h1 class="app-title">TATEmd</h1>
-      <div class="app-actions">
-        <!-- 用紙切替（A5/B6）・印刷ボタンは Wave 3 で結線（クリック処理は JS で付与） -->
-        <button type="button" class="paper-btn" data-size="a5" aria-pressed="true">A5</button>
-        <button type="button" class="paper-btn" data-size="b6" aria-pressed="false">B6</button>
-        <button type="button" class="image-btn">画像</button>
-        <button type="button" class="print-btn">印刷</button>
-        <button type="button" class="scroll-btn">長尺</button>
-        <button type="button" class="help-btn" aria-label="ヘルプ" aria-haspopup="dialog">?</button>
-        <!-- 画像ボタン用の隠しファイル入力（ドラッグ&ドロップ・ペーストは textarea で受ける） -->
-        <input type="file" class="image-input" accept="image/*" multiple hidden />
+      <h1 class="app-title">
+        <!-- 朱の落款の印。縦に書いた 3 行 -->
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M17 6v12M12 6v12M7 6v7" /></svg>
+        TATEmd
+      </h1>
+
+      <div class="seg view-seg" role="group" aria-label="表示の切り替え">
+        <button type="button" class="btn view-btn" data-view="write" aria-pressed="false">書く</button>
+        <button type="button" class="btn view-btn" data-view="read" aria-pressed="true">縦書き</button>
       </div>
+
+      <!-- 幅の狭い画面では、この帯が画面の下に付く -->
+      <div class="app-actions">
+        <button type="button" class="btn image-btn" title="画像を選んで原稿に入れる">画像</button>
+        <div class="seg paper-seg" role="group" aria-label="印刷する紙の大きさ">
+          <button type="button" class="btn paper-btn" data-size="a5" aria-pressed="true">A5</button>
+          <button type="button" class="btn paper-btn" data-size="b6" aria-pressed="false">B6</button>
+        </div>
+        <button type="button" class="btn print-btn" title="選んだ紙の大きさのページに分ける">印刷</button>
+        <button type="button" class="btn is-primary scroll-btn" title="横に長い 1 枚の PDF にする">長尺</button>
+        <!-- 画像ボタン用の隠しファイル入力（ドラッグ&ドロップ・ペーストは imageInsert.ts で受ける） -->
+        <input type="file" class="image-input" accept="image/*" multiple hidden aria-label="原稿に入れる画像" />
+      </div>
+
+      <button type="button" class="btn help-btn" aria-label="使い方" aria-haspopup="dialog">?</button>
     </header>
-    <main class="app-main">
-      <textarea class="editor" spellcheck="false"></textarea>
+
+    <main class="app-main" id="main" tabindex="-1">
+      <textarea
+        class="editor"
+        spellcheck="false"
+        aria-label="原稿を書く欄（Markdown）"
+        placeholder="ここに文を書くと、縦書きになります。&#10;&#10;# を付けた行は見出し、空の行で段落が分かれます。"
+      ></textarea>
       <div
         class="pane-divider"
         role="separator"
         aria-orientation="vertical"
-        aria-label="エディタとプレビューの境界"
+        aria-label="書く欄と縦書きの境目"
+        aria-valuenow="50"
         tabindex="0"
       ></div>
       <section class="preview-pane">
-        <div class="tategaki"></div>
+        <div class="tategaki" role="region" aria-label="縦書き" tabindex="0">
+          <p class="loading">読み込んでいます…</p>
+        </div>
       </section>
     </main>
 
-    <!-- ヘルプ（? ボタンで開閉） -->
-    <div class="help-overlay" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
-      <div class="help-card">
-        <button type="button" class="help-close" aria-label="閉じる">×</button>
-        <h2 id="help-title">TATEmd の使い方</h2>
-        <dl>
-          <dt>書く</dt>
-          <dd>左に Markdown を書くと、右に和文組版の縦書きでリアルタイム表示。編集位置に追従します。</dd>
-          <dt>画像</dt>
-          <dd><b>ドラッグ&amp;ドロップ</b> / <b>ペースト</b>（<kbd>⌘/Ctrl V</kbd>）/ <b>画像</b>ボタンで挿入。自動縮小して埋め込み（アップロードなし）。</dd>
-          <dt>A5 / B6</dt>
-          <dd>用紙サイズを選ぶ。印刷の判型に反映されます。</dd>
-          <dt>印刷</dt>
-          <dd>新しいタブで開き、選んだ判型の<b>複数ページ縦書き PDF</b>として保存（文字は選択可能）。</dd>
-          <dt>長尺</dt>
-          <dd>絵巻物スタイルの<b>横長一枚 PDF</b>を新しいタブで。原稿が長いほど横に長い一枚に。</dd>
-          <dt>境界</dt>
-          <dd>中央の仕切りをドラッグして左右の幅を調整。</dd>
-        </dl>
-        <p class="help-note">
-          すべてブラウザ内で完結します。サーバー送信なし・インストール不要。原稿は自動保存され、リロードしても残ります。
+    <!-- 知らせの置き場（初回の案内・保存や画像の失敗）。読み上げにも届くよう、枠は常に置いておく -->
+    <div class="bands" aria-live="polite">
+      <!-- 初めて開いたとき（見本の文が出ているとき）だけ JS が見せる -->
+      <div class="band hint-band" hidden>
+        <p>
+          <span>見本の文です。</span><span>書きかえると、</span><span>そのまま縦書きになります。</span><span>使い方は <b>?</b> にあります。</span>
         </p>
+        <button type="button" class="btn hint-close">わかった</button>
+      </div>
+      <!-- 別のタブで同じ原稿が書きかえられたとき。どちらを残すか選ぶまで消えない -->
+      <div class="band clash" hidden>
+        <p>
+          <span>別のタブで、この原稿が変わりました。</span><span>残すほうを選んでください。</span><span>選ぶまで、</span><span>ここで書いた分は保存されません。</span>
+        </p>
+        <button type="button" class="btn clash-theirs">別のタブの文</button>
+        <button type="button" class="btn clash-mine">この画面の文</button>
+      </div>
+      <div class="band notice" hidden>
+        <p class="notice-text"></p>
+        <button type="button" class="btn notice-close">閉じる</button>
       </div>
     </div>
 
-    <!-- 初回訪問時のみ表示するヒント帯（JS が localStorage を見て制御） -->
-    <div class="hint-band" role="status" hidden>
-      <span class="hint-text">
-        <b>左のエディタに書く</b> → 右に縦書きで反映。画像は<b>ドロップ</b>、<b>長尺</b>で絵巻PDF。使い方は <b>?</b> を参照
-      </span>
-      <button type="button" class="hint-close">わかった</button>
-    </div>
+    <!-- 使い方（? ボタンで開閉） -->
+    <dialog class="help" aria-labelledby="help-title">
+      <div class="help-card">
+        <button type="button" class="btn help-close" aria-label="閉じる">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+        <h2 id="help-title">TATEmd の使い方</h2>
+        <dl>
+          <dt>書く</dt>
+          <dd>
+            Markdown で書くと、そのまま縦書きになります。書いている所に合わせて、縦書きも動きます。<span class="narrow-only">上の「書く」「縦書き」で行き来します。</span>
+          </dd>
+          <dt>画像</dt>
+          <dd>
+            「画像」で選びます。大きな画像は、小さくしてから入ります。<span class="wide-only">この画面に落としても、書く欄に貼り付けても（<kbd>⌘V</kbd> / <kbd>Ctrl+V</kbd>）入ります。</span>
+          </dd>
+          <dt>A5 / B6</dt>
+          <dd>「印刷」で使う紙の大きさです。</dd>
+          <dt>印刷</dt>
+          <dd>
+            選んだ大きさのページに分けて、新しいタブで印刷します。「PDF に保存」を選ぶと、PDF になります。
+          </dd>
+          <dt>長尺</dt>
+          <dd>巻物のように、横に長い 1 枚の PDF にします。原稿が長いほど、横に伸びます。</dd>
+          <dt class="wide-only">仕切り</dt>
+          <dd class="wide-only">真ん中の仕切りを動かすと、左右の幅が変わります。</dd>
+        </dl>
+        <p class="help-note">
+          原稿はどこにも送りません。書いた文はこのブラウザに自動で残り、開き直しても続きから書けます。
+        </p>
+      </div>
+    </dialog>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

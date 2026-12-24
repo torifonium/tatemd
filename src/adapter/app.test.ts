@@ -6,7 +6,7 @@
  */
 
 import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest';
-import { initApp } from './app';
+import { caretBlock, initApp } from './app';
 
 // テスト用の最小 DOM を組み立てる
 function buildDom(): void {
@@ -26,6 +26,11 @@ function buildDom(): void {
         <div class="tategaki"></div>
       </section>
     </main>
+    <div class="clash" hidden>
+      <button type="button" class="clash-theirs"></button>
+      <button type="button" class="clash-mine"></button>
+    </div>
+    <div class="notice" hidden><p class="notice-text"></p></div>
   `;
   // body に data-paper を設定（index.html に準拠）
   document.body.dataset.paper = 'a5';
@@ -48,7 +53,10 @@ describe('initApp()', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
+    window.dispatchEvent(new Event('pagehide')); // 保存待ちの文を、次のテストに持ち越さない
     clearStorage();
+    sessionStorage.clear();
   });
 
   it('例外を投げずに起動できる', () => {
@@ -157,5 +165,149 @@ describe('initApp()', () => {
       throw new Error('SecurityError');
     });
     expect(() => initApp()).not.toThrow();
+  });
+
+  // textarea に書いて input を発火する
+  const write = (text: string): void => {
+    const textarea = document.querySelector<HTMLTextAreaElement>('textarea.editor')!;
+    textarea.value = text;
+    textarea.dispatchEvent(new Event('input'));
+  };
+  const noticeText = (): string => {
+    const band = document.querySelector<HTMLElement>('.notice')!;
+    return band.hidden ? '' : band.textContent!.trim();
+  };
+  const quotaExceeded = (): void => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+  };
+
+  it('ページを離れるときは 500ms を待たずに保存する', async () => {
+    vi.useFakeTimers();
+    initApp();
+    write('書いてすぐ閉じた文');
+    window.dispatchEvent(new Event('pagehide'));
+
+    const { loadManuscript } = await import('./storage');
+    expect(loadManuscript()).toBe('書いてすぐ閉じた文');
+  });
+
+  it('保存できないあいだは画面で知らせ、また残せたら消す', () => {
+    vi.useFakeTimers();
+    initApp();
+    quotaExceeded();
+    write('大きな原稿');
+    vi.advanceTimersByTime(500);
+    expect(noticeText()).toContain('保存できませんでした');
+
+    vi.restoreAllMocks();
+    write('小さな原稿');
+    vi.advanceTimersByTime(500);
+    expect(noticeText()).toBe('');
+  });
+
+  describe('同じ原稿を、別のタブでも書いたとき', () => {
+    const KEY = 'tatemd.manuscript.v1';
+    const asking = (): boolean => !document.querySelector<HTMLElement>('.clash')!.hidden;
+    const choose = (which: 'theirs' | 'mine'): void =>
+      document.querySelector<HTMLButtonElement>(`.clash-${which}`)!.click();
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      initApp();
+      write('この画面の文');
+      vi.advanceTimersByTime(500);
+      // 別のタブが保存した
+      localStorage.setItem(KEY, '別のタブの文');
+    });
+
+    it('変わったことを知らせ、選ぶまでは続きを書いても上書きしない', () => {
+      expect(asking()).toBe(false);
+      window.dispatchEvent(new StorageEvent('storage'));
+      expect(asking()).toBe(true);
+
+      write('この画面の文の続き');
+      vi.advanceTimersByTime(500);
+      expect(localStorage.getItem(KEY)).toBe('別のタブの文');
+      expect(asking()).toBe(true);
+    });
+
+    it('知らせが届いていなくても、保存の前に気づく', () => {
+      write('この画面の文の続き');
+      vi.advanceTimersByTime(500);
+      expect(localStorage.getItem(KEY)).toBe('別のタブの文');
+      expect(asking()).toBe(true);
+    });
+
+    it('別のタブの文を選ぶと、書く欄と縦書きがその文になる', () => {
+      window.dispatchEvent(new StorageEvent('storage'));
+      choose('theirs');
+      vi.advanceTimersByTime(500);
+      expect(asking()).toBe(false);
+      expect(document.querySelector<HTMLTextAreaElement>('textarea.editor')!.value).toBe('別のタブの文');
+      expect(document.querySelector('.tategaki')!.textContent).toContain('別のタブの文');
+      expect(localStorage.getItem(KEY)).toBe('別のタブの文');
+    });
+
+    it('この画面の文を選ぶと、その文が残り、続きもまた自動で保存される', () => {
+      write('この画面の文の続き');
+      window.dispatchEvent(new StorageEvent('storage'));
+      choose('mine');
+      expect(asking()).toBe(false);
+      expect(localStorage.getItem(KEY)).toBe('この画面の文の続き');
+
+      write('さらに続き');
+      vi.advanceTimersByTime(500);
+      expect(localStorage.getItem(KEY)).toBe('さらに続き');
+    });
+
+    it('同じ文に戻れば、知らせは消える', () => {
+      window.dispatchEvent(new StorageEvent('storage'));
+      write('別のタブの文');
+      vi.advanceTimersByTime(500);
+      expect(asking()).toBe(false);
+    });
+
+    it('選ばずに閉じようとしたら、確認を出す', () => {
+      const leave = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(leave);
+      expect(leave.defaultPrevented).toBe(true);
+    });
+  });
+
+  it('原稿が大きくて印刷タブに渡しきれないとき、前の原稿を残さずにタブを開く', () => {
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(window);
+    initApp();
+    sessionStorage.setItem('tatemd:print:manuscript', '前に刷った原稿');
+    quotaExceeded();
+    document.querySelector<HTMLButtonElement>('.print-btn')!.click();
+
+    expect(sessionStorage.getItem('tatemd:print:manuscript')).toBeNull();
+    expect(openSpy).toHaveBeenCalledOnce();
+  });
+
+  it('空のまま印刷を押すと、白紙を開かずに知らせる', () => {
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(window);
+    initApp();
+    write('');
+    document.querySelector<HTMLButtonElement>('.print-btn')!.click();
+
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(noticeText()).toContain('まだ何も書かれていません');
+  });
+});
+
+describe('caretBlock()', () => {
+  const md = '# 題\n\n一つ目の段落。\n\n![絵][tatemd-img1]\n二つ目の段落。\n';
+  const image = `\n[tatemd-img1]: data:image/webp;base64,${'A'.repeat(100000)}\n`;
+
+  it('末尾の画像データの大きさに左右されず、キャレットのある塊と文字数を返す', () => {
+    const caret = md.indexOf('段落。', md.indexOf('二つ目'));
+    expect(caretBlock(md + image, caret)).toEqual({ index: 2, chars: '二つ目の'.length + 1 });
+  });
+
+  it('先頭では最初の塊を返す', () => {
+    expect(caretBlock(md, 0)).toEqual({ index: 0, chars: 0 });
   });
 });

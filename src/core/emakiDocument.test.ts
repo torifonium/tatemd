@@ -35,6 +35,14 @@ describe('buildEmakiDocument', () => {
     expect(html).toContain('@page{size:');
   });
 
+  it('開いたときに文の頭（右端）を見せる', () => {
+    expect(buildEmakiDocument(base)).toContain('scrollTo(root.scrollWidth, 0)');
+  });
+
+  it('画像を読み込み終えてから測り直す', () => {
+    expect(buildEmakiDocument(base)).toContain("addEventListener('load', measure)");
+  });
+
   it('印刷時に非表示の保存ボタンを含む', () => {
     const html = buildEmakiDocument(base);
     expect(html).toContain('window.print()');

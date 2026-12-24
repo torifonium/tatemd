@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
   renderVerticalHtml,
@@ -28,6 +29,16 @@ describe('公開バレル (src/index.ts)', () => {
     expect(verticalCss).toContain('.tategaki');
   });
 
+  it('verticalCss は vertical.css と同じ（違えば npm run gen:css を流す）', () => {
+    expect(verticalCss).toBe(readFileSync('src/styles/vertical.css', 'utf8'));
+  });
+
+  it('区切り線は行と行のあいだ（block 方向の辺）に引く', () => {
+    const hr = verticalCss.match(/\.tategaki hr \{[^}]*\}/)![0];
+    expect(hr).toContain('border-block-start');
+    expect(hr).not.toContain('border-inline-start');
+  });
+
   it('buildEmakiDocument は css を埋め込んだ完全 HTML を返す', () => {
     const html = buildEmakiDocument({
       bodyHtml: renderVerticalHtml('本文'),
@@ -46,6 +57,12 @@ describe('公開バレル (src/index.ts)', () => {
     });
     expect(html).toContain('<!doctype html>');
     expect(html).toContain('148mm 210mm');
+  });
+
+  it('buildPagedDocument は画像を版面の幅（用紙の幅 − 余白）に収める', () => {
+    const img = (paper: 'a5' | 'b6') => buildPagedDocument({ bodyHtml: '', css: verticalCss, paper });
+    expect(img('a5')).toContain('.tategaki img { max-block-size: 118mm; }');
+    expect(img('b6')).toContain('.tategaki img { max-block-size: 98mm; }');
   });
 
   it('parseRuby は呼び出せる（MVP は素通し）', () => {

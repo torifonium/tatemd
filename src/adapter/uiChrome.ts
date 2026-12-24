@@ -1,7 +1,9 @@
 /**
- * UI クローム（ヘルプモーダル・初回ヒント帯）の結線。
- * いずれも完全クライアントサイド。初回ヒントは localStorage で「初回だけ」表示する。
+ * UI クローム（使い方・初回の案内・知らせ・狭い画面の表示切り替え）の結線。
+ * いずれも完全クライアントサイド。初回の案内は localStorage で「初回だけ」表示する。
  */
+
+import { loadManuscript } from './storage';
 
 const ONBOARDED_KEY = 'tatemd:onboarded';
 
@@ -21,57 +23,59 @@ function markOnboarded(): void {
   }
 }
 
-/** ヘルプモーダルを ? ボタン・閉じる・背景クリック・Escape で開閉する。 */
+/** 使い方を ? ボタンで開き、閉じるボタン・背景クリック・Escape で閉じる。 */
 function initHelp(): void {
   const openBtn = document.querySelector<HTMLButtonElement>('.help-btn');
-  const overlay = document.querySelector<HTMLElement>('.help-overlay');
-  const closeBtn = overlay?.querySelector<HTMLButtonElement>('.help-close');
-  if (!openBtn || !overlay) return;
+  const dialog = document.querySelector<HTMLDialogElement>('dialog.help');
+  if (!openBtn || !dialog) return;
 
-  const open = (): void => {
-    overlay.hidden = false;
-    overlay.classList.add('is-open');
-    closeBtn?.focus();
-  };
-  const close = (): void => {
-    overlay.classList.remove('is-open');
-    overlay.hidden = true;
-    openBtn.focus();
-  };
-
-  openBtn.addEventListener('click', open);
-  closeBtn?.addEventListener('click', close);
+  // フォーカスの閉じ込め・Escape・元のボタンへ戻すのは <dialog> に任せる
+  openBtn.addEventListener('click', () => dialog.showModal());
+  dialog.querySelector('.help-close')?.addEventListener('click', () => dialog.close());
   // 背景（カード外）クリックで閉じる
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) close();
-  });
-  // Escape で閉じる
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && overlay.classList.contains('is-open')) close();
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog) dialog.close();
   });
 }
 
-/** 初回訪問時のみヒント帯を表示し、「わかった」で次回から出さない。 */
+/** 初めて開いたとき（見本の文が出ているとき）だけ案内を出す。「わかった」か、書き始めたら、次回から出さない。 */
 function initOnboarding(): void {
   const band = document.querySelector<HTMLElement>('.hint-band');
-  const dismiss = band?.querySelector<HTMLButtonElement>('.hint-close');
-  if (!band) return;
-
-  if (isOnboarded()) return;
+  if (!band || isOnboarded() || loadManuscript() !== null) return;
 
   band.hidden = false;
-  band.classList.add('is-open');
-
   const hide = (): void => {
-    band.classList.remove('is-open');
     band.hidden = true;
     markOnboarded();
   };
-  dismiss?.addEventListener('click', hide);
+  band.querySelector('.hint-close')?.addEventListener('click', hide);
+  document.querySelector('.editor')?.addEventListener('input', hide, { once: true });
 }
 
-/** ヘルプと初回ヒントを初期化する。 */
+/** 画面の下に知らせを出す。空文字で消す。 */
+export function notify(message: string): void {
+  const band = document.querySelector<HTMLElement>('.notice');
+  const text = band?.querySelector('.notice-text');
+  if (!band || !text) return;
+  text.textContent = message;
+  band.hidden = message === '';
+}
+
+/** 幅の狭い画面で、書く欄と縦書きのどちらを見せるかを切り替える（広い画面では両方見える）。 */
+function initViewSwitch(): void {
+  const btns = document.querySelectorAll<HTMLButtonElement>('.view-btn');
+  btns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.body.dataset.view = btn.dataset.view;
+      btns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+    });
+  });
+}
+
+/** 使い方・初回の案内・知らせ・表示の切り替えを初期化する。 */
 export function initUiChrome(): void {
   initHelp();
   initOnboarding();
+  initViewSwitch();
+  document.querySelector('.notice-close')?.addEventListener('click', () => notify(''));
 }

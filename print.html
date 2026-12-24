@@ -4,46 +4,62 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TATEmd 印刷</title>
+    <meta
+      name="description"
+      content="TATEmd で書いた原稿を、A5・B6 のページに分けた縦書きにして印刷します。"
+    />
+    <meta name="theme-color" content="#f4f1ea" />
+    <meta property="og:image" content="https://torifonium.github.io/tatemd/og.jpg" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="stylesheet" href="/src/styles/app.css" />
     <style>
-      html,
-      body {
-        margin: 0;
-        padding: 0;
-        background: #faf9f7;
-        font-family: system-ui, -apple-system, "Hiragino Kaku Gothic ProN", sans-serif;
-      }
       .print-status {
-        position: fixed;
-        inset: 0;
         display: flex;
         flex-direction: column;
-        gap: 16px;
         align-items: center;
-        justify-content: center;
-        text-align: center;
-        color: #333;
+        max-width: 30em;
+        margin: auto;
         padding: 24px;
-      }
-      .print-status button {
-        padding: 10px 22px;
-        border: none;
-        border-radius: 8px;
-        background: #16a34a;
-        color: #fff;
         font-size: 15px;
-        cursor: pointer;
+        line-height: 1.8;
+        text-align: center;
       }
-      .print-status .muted {
-        color: #777;
-        font-size: 13px;
+      .print-status h1 {
+        font-family: var(--mincho);
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        line-height: 1.6;
+      }
+      .print-status p {
+        margin: 10px 0 24px;
+        color: var(--ink-soft);
       }
     </style>
+    <script>
+      // 組版の部品を読み込めなかったとき（通信が切れた等）に、待たせたままにしない
+      addEventListener(
+        'error',
+        (e) => {
+          if (!(e.target instanceof HTMLScriptElement)) return;
+          document.getElementById('status-title').textContent = '読み込めませんでした';
+          document.getElementById('status-note').textContent =
+            '通信を確かめてから、もう一度開き直してください。';
+          const button = document.getElementById('status-action');
+          button.hidden = false;
+          button.textContent = '開き直す';
+          button.onclick = () => location.reload();
+        },
+        true,
+      );
+    </script>
   </head>
   <body>
-    <div class="print-status" id="status">
-      <div>Vivliostyle で縦書きを組版中…</div>
-      <div class="muted">完了すると印刷ダイアログが開きます（複数ページの縦書き PDF）。</div>
-    </div>
+    <main class="print-status" aria-live="polite">
+      <h1 id="status-title">縦書きのページを組んでいます…</h1>
+      <p id="status-note">できあがると、印刷の画面が開きます。長い原稿では少し時間がかかります。</p>
+      <button type="button" class="btn is-primary" id="status-action" hidden></button>
+    </main>
     <script type="module" src="/src/print/main.ts"></script>
   </body>
 </html>

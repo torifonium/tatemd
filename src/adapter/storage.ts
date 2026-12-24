@@ -50,17 +50,18 @@ export function loadManuscript(): string | null {
 
 /**
  * 原稿を保存する。
- * 保存に失敗しても例外を投げない（黙って何もしない）。
+ * 保存に失敗しても例外は投げず、残せたかどうかを返す（失敗は呼び出し側が画面で知らせる）。
  */
-export function saveManuscript(text: string): void {
+export function saveManuscript(text: string): boolean {
   try {
     const storage = getStorage();
     if (storage === null) {
-      return;
+      return false;
     }
     storage.setItem(STORAGE_KEYS.manuscript, text);
+    return true;
   } catch {
-    // 容量超過・SecurityError 等を握りつぶす
+    return false; // 容量超過・SecurityError 等
   }
 }
 

@@ -12,10 +12,10 @@
 
 export type PaperSize = 'a5' | 'b6';
 
-/** @page size に渡す実寸（mm）。paperSize.ts の DIM と一致させる。 */
-const PAGE_DIM: Record<PaperSize, string> = {
-  a5: '148mm 210mm',
-  b6: '128mm 182mm',
+/** @page size に渡す実寸（mm・幅と高さ）。paperSize.ts の DIM と一致させる。 */
+const PAGE_MM: Record<PaperSize, [number, number]> = {
+  a5: [148, 210],
+  b6: [128, 182],
 };
 
 /** 余白（mm）。本文の行長 = 用紙高 − 余白×2。 */
@@ -36,6 +36,7 @@ export interface PagedDocumentOptions {
  */
 export function buildPagedDocument(options: PagedDocumentOptions): string {
   const { bodyHtml, css, paper } = options;
+  const [width, height] = PAGE_MM[paper];
 
   return `<!doctype html>
 <html lang="ja">
@@ -43,7 +44,7 @@ export function buildPagedDocument(options: PagedDocumentOptions): string {
 <meta charset="UTF-8" />
 <title>TATEmd</title>
 <style>
-@page { size: ${PAGE_DIM[paper]}; margin: ${MARGIN_MM}mm; }
+@page { size: ${width}mm ${height}mm; margin: ${MARGIN_MM}mm; }
 /* :root を縦書きにすると Vivliostyle がページ進行方向を RTL と判断し、
    縦書き本文を用紙ごとに正しく複数ページへ分割する（これが無いと A5 が
    1 ページに潰れる/ B6 が切れる等、用紙ごとに破綻する）。CLI の book と同方式。 */
@@ -53,6 +54,8 @@ ${css}
 /* 画面用の height:100% / overflow scroll を無効化（Vivliostyle のページ分割を妨げない）。
    高さは指定せず Vivliostyle のページ箱に委ねる。 */
 .tategaki { height: auto; overflow: visible; }
+/* 横長の画像が紙の外へ切れないよう、版面の幅に収める（vertical.css の % は段落の中では効かない）*/
+.tategaki img { max-block-size: ${width - MARGIN_MM * 2}mm; }
 </style>
 </head>
 <body>

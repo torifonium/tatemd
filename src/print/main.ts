@@ -18,20 +18,40 @@ import verticalCss from '../styles/vertical.css?inline';
 const MANUSCRIPT_KEY = 'tatemd:print:manuscript';
 const PAPER_KEY = 'tatemd:print:paper';
 
-function setStatus(html: string): void {
-  const el = document.getElementById('status');
-  if (el) el.innerHTML = html;
+/** いまの様子を画面に出す。action があれば、次に押すボタンも出す。 */
+function setStatus(title: string, note: string, action?: { label: string; run: () => void }): void {
+  document.getElementById('status-title')!.textContent = title;
+  document.getElementById('status-note')!.textContent = note;
+  const button = document.getElementById('status-action') as HTMLButtonElement;
+  button.hidden = !action;
+  if (!action) return;
+  button.textContent = action.label;
+  button.onclick = action.run;
+}
+
+/** 渡された原稿。画像が多くて sessionStorage に入りきらなかったときは、開いた元のタブから直接読む。 */
+function readManuscript(): string | null {
+  try {
+    const opener = window.opener as Window | null;
+    return (
+      sessionStorage.getItem(MANUSCRIPT_KEY) ??
+      opener?.document.querySelector<HTMLTextAreaElement>('textarea.editor')?.value ??
+      null
+    );
+  } catch {
+    return null; // 元のタブが別のサイトへ移っていた等
+  }
 }
 
 function start(): void {
-  const manuscript = sessionStorage.getItem(MANUSCRIPT_KEY);
+  const manuscript = readManuscript();
   const paper = (sessionStorage.getItem(PAPER_KEY) as PaperSize | null) ?? 'a5';
 
   if (manuscript == null) {
-    setStatus(
-      '<div>印刷する原稿がありません。</div>' +
-        '<div class="muted">TATEmd 本体の「印刷」ボタンから開いてください。</div>',
-    );
+    setStatus('印刷する原稿がありません', 'TATEmd で文を書いてから「印刷」を押してください。', {
+      label: 'TATEmd を開く',
+      run: () => location.assign('./'),
+    });
     return;
   }
 
@@ -42,7 +62,10 @@ function start(): void {
   });
 
   const doPrint = (): void => {
-    setStatus('<div>Vivliostyle で縦書きを組版中…</div><div class="muted">完了すると印刷ダイアログが開きます。</div>');
+    setStatus(
+      '縦書きのページを組んでいます…',
+      'できあがると、印刷の画面が開きます。長い原稿では少し時間がかかります。',
+    );
     printHTML(htmlDoc, {
       title: 'TATEmd',
       hideIframe: true,
@@ -51,19 +74,18 @@ function start(): void {
       printCallback: (iframeWin: Window) => {
         iframeWin.print();
         setStatus(
-          '<div>印刷ダイアログを開きました。</div>' +
-            '<div class="muted">「PDF に保存」で複数ページの縦書き PDF を保存できます。</div>' +
-            '<button type="button" id="reprint">もう一度印刷</button>',
+          '印刷の画面を開きました',
+          'PDF にするときは、送信先で「PDF に保存」を選びます。',
+          { label: 'もう一度開く', run: doPrint },
         );
-        document.getElementById('reprint')?.addEventListener('click', doPrint);
       },
       errorCallback: (message: string) => {
+        console.error('TATEmd: 組版に失敗しました', message);
         setStatus(
-          '<div>組版でエラーが発生しました。</div>' +
-            `<div class="muted">${message}</div>` +
-            '<button type="button" id="reprint">再試行</button>',
+          'ページを組めませんでした',
+          '続けて失敗するときは、原稿の画像を減らすと組めることがあります。',
+          { label: 'もう一度組む', run: doPrint },
         );
-        document.getElementById('reprint')?.addEventListener('click', doPrint);
       },
     });
   };

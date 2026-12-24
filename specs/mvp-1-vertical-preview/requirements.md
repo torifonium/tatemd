@@ -66,6 +66,7 @@ Markdown 対応はティア制とする。**Tier 1 は MVP-1 必達**。Tier 2 �
 - WHEN ユーザーがエディタの内容を変更する THE SYSTEM SHALL 変更内容を LocalStorage に保存する（デバウンス可）
 - WHEN ユーザーがページを再読み込みする THE SYSTEM SHALL 直近の保存内容を復元してエディタとプレビューに表示する
 - IF LocalStorage が利用不可（無効化・容量超過）THEN THE SYSTEM SHALL アプリのクラッシュを起こさず編集とプレビューを継続できる
+- IF 別のタブが同じ原稿を書きかえた THEN THE SYSTEM SHALL 黙って上書きせずに知らせ、どちらの文を残すかを選べる
 
 ### US-006: 本っぽいPDF/印刷出力ができる
 **As a** P-Writer **I want to** ブラウザの印刷から A5/B6 の本らしいPDFを出力できる **So that** 紙面の仕上がりを得られる

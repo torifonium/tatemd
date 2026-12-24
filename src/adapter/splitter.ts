@@ -26,11 +26,6 @@ export function initSplitter(
 ): () => void {
   const min = options.min ?? 160;
 
-  // 初期幅を反映
-  if (options.initial != null && Number.isFinite(options.initial)) {
-    container.style.setProperty('--editor-w', `${options.initial}px`);
-  }
-
   let dragging = false;
 
   // container 幅と境界太さから、エディタ幅を min〜(全幅-min-境界) にクランプ
@@ -41,17 +36,21 @@ export function initSplitter(
     return Math.max(min, Math.min(x, max));
   };
 
-  const applyWidth = (x: number): void => {
-    container.style.setProperty('--editor-w', `${clampWidth(x)}px`);
+  // 保存した幅が窓に収まらないときは CSS 側で挟まれるので、変数でなく実際の幅を測る
+  const currentWidth = (): number =>
+    divider.getBoundingClientRect().left - container.getBoundingClientRect().left;
+
+  const setWidth = (px: number): void => {
+    container.style.setProperty('--editor-w', `${px}px`);
+    // 読み上げ用に、いまの位置を割合（%）で伝える
+    const ratio = currentWidth() / (container.getBoundingClientRect().width || 1);
+    divider.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
   };
 
-  const currentWidth = (): number => {
-    const raw = getComputedStyle(container).getPropertyValue('--editor-w');
-    const n = parseFloat(raw);
-    if (Number.isFinite(n)) return n;
-    // 未設定（1fr）の場合は実測でエディタ実幅を返す
-    return divider.getBoundingClientRect().left - container.getBoundingClientRect().left;
-  };
+  const applyWidth = (x: number): void => setWidth(clampWidth(x));
+
+  // 初期幅を反映
+  if (options.initial != null && Number.isFinite(options.initial)) setWidth(options.initial);
 
   const onPointerDown = (e: PointerEvent): void => {
     dragging = true;
