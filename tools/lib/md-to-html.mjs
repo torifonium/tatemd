@@ -27,6 +27,7 @@ const BASE_CSS = `
     letter-spacing: 0.05em;
     padding: 4mm;
   }
+  .tategaki .tcy { text-combine-upright: all; }
   .tategaki p { text-indent: 1em; margin: 0; }
   .tategaki p + p { margin-block-start: 0; }
   .tategaki h1 { font-size: 1.8em; font-weight: bold; margin: 0 0 1em; }

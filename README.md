@@ -18,6 +18,7 @@ Markdown を書くと和文組版の縦書きで即プレビュー、そのま�
 ## 特徴
 
 - **縦書きプレビュー** — `writing-mode: vertical-rl` による本物の縦書き組版。禁則処理・英数字整列はブラウザネイティブ CSS に委譲し、確実に動く。
+- **縦中横** — `12月` の `12` や `第3章` の `3` のような半角の英数字 1〜2 文字を、自動で 1 マスに収める。`2026`・`CSS` のような 3 文字以上と、`3.14`・`10:30`、英文の中の語は横倒しのまま。画面でも PDF でも同じ見た目になる。
 - **禁則・約物は CSS に任せる** — JS で組版補正を自前実装せず、ブラウザの枯れた処理を活かす設計。
 - **印刷／PDF 出力** — A5・B6 の本らしいページ分割 PDF（[Vivliostyle](https://vivliostyle.org/) 同梱）と、絵巻物スタイルの長尺一枚 PDF の 2 モード。
 - **画像の埋め込み** — ローカル画像をドラッグ&ドロップ／ペースト／`画像`ボタンで挿入。自動縮小（長辺 1600px・WebP）して data URL で埋め込むので、アップロード不要・オフライン・外部送信なし。本文は参照スタイルで短く保ち、画像データは文書末尾にまとまる。
@@ -113,7 +114,7 @@ document.head.appendChild(style);
 
 公開 API（すべて純関数・型定義同梱）:
 
-- `renderVerticalHtml(markdown)` — 縦書き本文 HTML を返す
+- `renderVerticalHtml(markdown)` — 縦書き本文 HTML を返す（縦中横にする所は `<span class="tcy">` で囲む。1 マスに収める見た目は `verticalCss` に入っている）
 - `verticalCss` — 縦書き組版 CSS の文字列（注入用）
 - `buildEmakiDocument(opts)` / `buildPagedDocument(opts)` — 絵巻（横長1枚）/ 書籍（A5・B6）用の完全 HTML
 - `parseRuby(text)` — ルビ記法パーサ（インターフェース）

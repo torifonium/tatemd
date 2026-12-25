@@ -85,7 +85,7 @@ open proto/vertical-test.html    # 縦書き組版検証（Task 0.2）
 | lint が落ちる（`no-irregular-whitespace`） | 和文の全角スペース（U+3000）を文字列外で使用 | 文字列/テンプレート内に収める（rule は `skipStrings/skipTemplates` 許可済み） |
 | lint が落ちる（`no-restricted-globals`） | `core/` で `window`/`document`/`localStorage` を参照 | その処理は `adapter/` 側へ。core は純粋関数に保つ |
 | プレビューが**縦書きにならない** | `.tategaki` に `writing-mode: vertical-rl` が当たっていない | `styles/vertical.css` の適用、`.tategaki` ラッパの有無（core 出力）を確認 |
-| 英数字が読みにくい（2桁数字が横倒し） | 縦中横（`text-combine-upright`）は MVP-1 スコープ外 | 許容可否を判断。不可なら ROADMAP の縦中横へ |
+| 2 桁の数字が横倒しのまま | `<span class="tcy">` で囲まれていない / `.tcy` の CSS が当たっていない（`3.14` や英文の中の語は、わざと横倒しのまま） | `src/core/markdown.ts` の `TCY` と、`vertical.css`・`tools/lib/md-to-html.mjs` の `.tcy` を確認 |
 | 印刷で**本文以外も出る** | `@media print` の本文抽出が効いていない | `.app-header`/`.editor` を `display:none`、`.app-main` の Grid 解除、`.tategaki` 全幅を確認 |
 | 印刷で**用紙サイズが変わらない**（特に Safari） | Safari は `@page { size }` を無視しがち | `<style id="print-page">` 差し替えの確認＋ `.tategaki` 実寸固定フォールバック（A5=148×210/B6=128×182mm） |
 | 縦書きが**2ページ目に流れない/切れる** | ブラウザの縦書きページネーション差 | Wave 0.1 で挙動を記録。崩れる項目は design に明記して回避策を検討 |

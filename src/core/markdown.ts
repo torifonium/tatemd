@@ -35,6 +35,15 @@ md.disable([
 // table は markdown-it のデフォルトで有効だが明示的に有効化してドキュメント化する
 md.enable(['table']);
 
+// 縦中横: 半角の英数字 1〜2 文字だけを span で囲む（1 マスに収める見た目は vertical.css の .tcy）。
+// CSS だけで当てる text-combine-upright: digits は Chrome でも Safari でも使えないので、囲む所はここで決める。
+// 3.14・10:30・25°C・It’s・déjà vu のような欧文の続きと、英文の中の語は、ばらけて読めなくなるので横倒しのまま。
+// shortcut: 記法をまたぐ続き（**H**yper の H）までは見ない。困る原稿が出たら前後のトークンも見る
+const TCY = /((?:^|[^ -~°À-ÖØ-öø-ɏ’]) ?)([0-9A-Za-z]{1,2})(?! ?[!-~°À-ÖØ-öø-ɏ’])/g;
+
+md.renderer.rules.text = (tokens, idx) =>
+  md.utils.escapeHtml(tokens[idx].content).replace(TCY, '$1<span class="tcy">$2</span>');
+
 /**
  * Markdown 文字列を組版用 HTML 文字列（本文のみ）に変換する。
  * 縦書きコンテナ `.tategaki` はホスト側（index.html / adapter）が単一所有するため、

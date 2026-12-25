@@ -17,6 +17,12 @@ MVP-1（縦書きプレビュー・基本 PDF 出力）のスコープ外の項�
 - **縦書き破綻回避**: `pre` / `table` は `.tategaki` 内で `writing-mode: horizontal-tb` の横組み島として描画（本文の縦書きは維持）。
 - **strikethrough は無効のまま**（Tier 定義外）。
 
+### 縦中横（`text-combine-upright`）
+
+- 半角の英数字 1〜2 文字を `core` が `<span class="tcy">` で囲み、`vertical.css` の `text-combine-upright: all` で 1 マスに収める（`12月` の `12`、`第3章` の `3`、`OK`）。
+- 3 文字以上（`2026`・`CSS`）と、半角の続き（`3.14`・`10:30`・`25°C`）、英文の中の語は、ばらけて読めなくなるため横倒しのまま。
+- `text-combine-upright: digits` は Chrome でも Safari でも使えないため、`all` だけを使う。
+
 ---
 
 ## 組版・表示機能
@@ -27,11 +33,11 @@ MVP-1（縦書きプレビュー・基本 PDF 出力）のスコープ外の項�
 - `core/ruby.ts` にパーサのシグネチャ（`parseRuby`）の設計余地はすでに確保済み
 - 実装は Markdown 変換パイプラインへの組み込みと CSS 側のルビサイズ調整を含む
 
-### 縦中横（`text-combine-upright`）
+### 縦中横の残り
 
-- 「2桁の数字・記号」を縦中横で自動組み付けする
-- 適用対象の検出（2桁英数字、単位記号など）をどこまで自動化するか要検討
-- Chrome / Safari / Firefox の `text-combine-upright` 実装差の吸収
+- `!?`・`!!` のような半角の記号の組を 1 マスに収める
+- 番号つきリストの番号（ブラウザが付ける `::marker`）は、まだ横倒しのまま
+- 記法をまたぐ続き（`**H**yper` の `H`）は、前後の文字を見ずに 1 マスに収めてしまう
 
 ### JS 組版補正（ルビ位置・約物アキ）
 

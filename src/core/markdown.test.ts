@@ -172,6 +172,45 @@ describe('renderToTypesettingHtml', () => {
     expect(html).toContain('<td>');
   });
 
+  // --- 縦中横: 半角の英数字 1〜2 文字だけを <span class="tcy"> で囲む（見た目は vertical.css）---
+  const tcy = (s: string): string => `<span class="tcy">${s}</span>`;
+
+  it.each([
+    ['12月3日', `${tcy('12')}月${tcy('3')}日`],
+    ['第3章、OK。', `第${tcy('3')}章、${tcy('OK')}。`],
+    ['（34）と「A4」', `（${tcy('34')}）と「${tcy('A4')}」`],
+    ['3×4', `${tcy('3')}×${tcy('4')}`],
+    ['全 12 話', `全 ${tcy('12')} 話`],
+    ['**12**月', `<strong>${tcy('12')}</strong>月`],
+    ['重要：**注意** 12時まで', `重要：<strong>注意</strong> ${tcy('12')}時まで`],
+  ])('縦中横: %s は 1〜2 文字を囲む', (md, inner) => {
+    expect(renderToTypesettingHtml(md)).toBe(`<p>${inner}</p>\n`);
+  });
+
+  it.each([
+    '2026年',
+    'CSSとHTML',
+    '3.14',
+    '10:30',
+    '1,000円',
+    '50%',
+    '-5度',
+    '25°C',
+    'iPhone 15を買う',
+    'I am a cat',
+    'It’s me',
+    'déjà vu',
+  ])('縦中横: %s は横倒しのまま（囲まない）', (md) => {
+    expect(renderToTypesettingHtml(md)).toBe(`<p>${md}</p>\n`);
+  });
+
+  it('縦中横: コード・画像の代替文・エスケープした記号には入れない', () => {
+    expect(renderToTypesettingHtml('`12`')).toContain('<code>12</code>');
+    expect(renderToTypesettingHtml('```\n12\n```')).toContain('<code>12\n</code>');
+    expect(renderToTypesettingHtml('![12月](a.png)')).toContain('alt="12月"');
+    expect(renderToTypesettingHtml('あ<い&う"え')).toContain('あ&lt;い&amp;う&quot;え');
+  });
+
   // --- Tier 外: strikethrough は引き続き無効（Tier 定義外）---
   it('打消し線 ~~x~~ は <s>/<del> を生成しない（strikethrough 無効）', () => {
     const html = renderToTypesettingHtml('~~消し~~');
